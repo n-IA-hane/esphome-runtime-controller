@@ -19,9 +19,9 @@ def _profile_cpp(static_rules=False, profile_config=None):
     from test_runtime_controller_contract import _load_component_module
 
     module = _load_component_module()
-    values = vars(module)
+    values = vars(module.profiles)
     if profile_config is not None:
-        activities, groups, derived, events = module._selected_profile(profile_config)
+        activities, groups, derived, events = module.profiles._selected_profile(profile_config)
         values = dict(values, FULL_VOICE_VOIP_ACTIVITIES=activities,
                       FULL_VOICE_VOIP_GROUPS=groups, FULL_VOICE_VOIP_DERIVED=derived,
                       FULL_VOICE_VOIP_EVENTS=events)

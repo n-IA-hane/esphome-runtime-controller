@@ -27,13 +27,13 @@ int main() {
  RuntimeController r;esphome::voip_stack::VoipStack phone;
  r.set_voip(&phone);r.set_voip_activity_prefix("voip:");
 ''']
-    for state, config in module.FULL_VOICE_VOIP_VOIP_STATES.items():
+    for state, config in module.profiles.FULL_VOICE_VOIP_VOIP_STATES.items():
         name = "voip:" + state
         lines.append(f'r.add_activity({quote(name)},{config["priority"]},false);')
         for policy, value in config["policies"].items():
             lines.append(f'r.add_activity_policy({quote(name)},{quote(policy)},{quote(value)});')
     actions = set()
-    for event in module.FULL_VOICE_VOIP_EVENTS.values():
+    for event in module.profiles.FULL_VOICE_VOIP_EVENTS.values():
         for rule in [event, *event.get("cases", [])]:
             if rule.get("action"):
                 actions.add(rule["action"])

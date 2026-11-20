@@ -16,7 +16,7 @@ def test_player_and_natural_triggers_need_no_manual_graph():
     c = config(m, observe={"media_player": "player"},
                on_music={"then": [{"runtime_controller.dump": {"id": "runtime"}}]},
                on_idle={"then": [{"runtime_controller.dump": {"id": "runtime"}}]})
-    _, activities, _, _, events = m._merged_runtime_config(c)
+    _, activities, _, _, events = m.profiles._merged_runtime_config(c)
     assert activities["media"]["policies"]["presentation"] == "music"
     assert activities["announcement"]["policies"]["presentation"] == "announcement"
     assert "media_playing" in events and "media_idle" in events
@@ -29,7 +29,7 @@ def test_simple_voip_observer_does_not_require_full_voice_profile():
     c = config(m, observe={"voip_stack": "phone"},
                on_call={"then": [{"runtime_controller.dump": {"id": "runtime"}}]})
     assert c["profile"] == "presentation"
-    _, activities, _, _, _ = m._merged_runtime_config(c)
+    _, activities, _, _, _ = m.profiles._merged_runtime_config(c)
     assert not any(name.startswith("va_") for name in activities)
     assert not c["actions"] and not c["outputs"]
 
@@ -38,8 +38,8 @@ def test_presentation_priorities_do_not_change_control_priorities():
     m = _load_component_module()
     c = config(m, observe={"media_player": "player"},
                presentation={"priorities": {"music": 1000}})
-    _, activities, _, _, _ = m._merged_runtime_config(c)
-    assert activities["media"]["priority"] == m.FULL_VOICE_VOIP_ACTIVITIES["media"]["priority"]
+    _, activities, _, _, _ = m.profiles._merged_runtime_config(c)
+    assert activities["media"]["priority"] == m.profiles.FULL_VOICE_VOIP_ACTIVITIES["media"]["priority"]
     assert c["presentation"]["priorities"]["music"] == 1000
 
 

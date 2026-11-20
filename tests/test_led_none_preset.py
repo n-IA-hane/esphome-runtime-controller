@@ -20,12 +20,12 @@ def test_none_schema_preserves_only_explicit_states(preset):
         "states": {"listening": {"color": [0, 1, 0], "brightness": 0.3, "effect": "Custom listening"}},
     })
     assert config["preset"] == "none"
-    assert module._merged_led_states(config) == {
+    assert module.profiles._merged_led_states(config) == {
         "listening": {"color": [0, 1, 0], "brightness": 0.3, "effect": "Custom listening"},
     }
     defaults = module.LED_OUTPUT_SCHEMA({"id": "status_led"})
     assert defaults["preset"] == "ws2812_ring"
-    assert "idle" in module._merged_led_states(defaults)
+    assert "idle" in module.profiles._merged_led_states(defaults)
 
 
 def test_none_codegen_uses_configured_effect_without_default_states(tmp_path):

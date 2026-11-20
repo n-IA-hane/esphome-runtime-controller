@@ -46,5 +46,29 @@ runtime_controller:
     assert "controller->add_event_rule(" not in main
     if count:
         assert f"controller->set_static_event_rules(controller_rules, {count});" in main
+    assert "controller->set_storage_in_psram(false)" in main
     assert "controller->set_storage_capacities(" in main
     assert main.index("controller->set_event_rule_capacity(") < main.index("controller->set_storage_in_psram(")
+
+
+
+def test_external_storage_requires_psram_in_the_public_schema(tmp_path):
+    config = tmp_path / "memory.yaml"
+    config.write_text(f"""
+esphome:
+  name: runtime-memory
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+external_components:
+  - source: {ROOT / 'esphome/components'}
+    components: [runtime_controller]
+runtime_controller:
+  id: controller
+  storage_in_psram: true
+""")
+    result = subprocess.run([sys.executable, "-m", "esphome", "config", str(config)],
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode != 0
+    assert "psram" in result.stdout and "requires component" in result.stdout
