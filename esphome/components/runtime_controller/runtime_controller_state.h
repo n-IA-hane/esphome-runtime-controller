@@ -2,8 +2,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 namespace esphome::runtime_controller {
+
+inline bool runtime_name_equal(const char *left, const char *right) {
+  return left == right || (left != nullptr && right != nullptr && std::strcmp(left, right) == 0);
+}
 
 static constexpr size_t MAX_POLICIES = 8;
 static constexpr size_t MAX_ACTIVITY_POLICIES = 8;

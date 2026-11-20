@@ -1,11 +1,5 @@
 #include "runtime_controller.h"
 
-#ifdef USE_RUNTIME_CONTROLLER_LED
-#include "esphome/components/light/light_state.h"
-#endif
-#ifdef USE_RUNTIME_CONTROLLER_OUTPUT_SCRIPT
-#include "esphome/components/script/script.h"
-#endif
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
@@ -21,14 +15,6 @@
 namespace esphome::runtime_controller {
 
 static const char *const TAG = "runtime_controller";
-
-static bool str_eq(const char *left, const char *right) {
-  return left == right || (left != nullptr && right != nullptr && strcmp(left, right) == 0);
-}
-
-static uint8_t activity_index_or_invalid(int index) {
-  return index >= 0 ? static_cast<uint8_t>(index) : RuntimeController::INVALID_ACTIVITY;
-}
 
 RuntimeController::~RuntimeController() { this->release_storage_(); }
 
@@ -184,81 +170,6 @@ void RuntimeController::release_storage_() {
   this->storage_ = nullptr;
 }
 
-void RuntimeController::set_static_event_rules(const StaticEventRule *rules, size_t count) {
-  if (!this->allocate_storage_())
-    return;
-  if (count > 64 || (count != 0 && rules == nullptr) || this->event_rule_count_ != 0) {
-    this->mark_config_error_();
-    return;
-  }
-  for (size_t i = 0; i < count; ++i) {
-    const auto &rule = rules[i];
-    const size_t conditions = rule.any_count + rule.all_count + rule.none_count;
-    if (rule.update_count > 16 || rule.any_count > 8 || rule.all_count > 8 || rule.none_count > 8 ||
-        (rule.update_count && rule.updates == nullptr) || (conditions && rule.conditions == nullptr)) {
-      this->mark_config_error_();
-      return;
-    }
-    for (size_t j = 0; j < rule.update_count; ++j)
-      if (rule.updates[j].index >= this->activity_count_) {
-        this->mark_config_error_();
-        return;
-      }
-    for (size_t j = 0; j < conditions; ++j)
-      if (rule.conditions[j] >= this->activity_count_) {
-        this->mark_config_error_();
-        return;
-      }
-  }
-  this->storage_->static_rules = rules;
-  this->event_rule_count_ = count;
-}
-
-bool RuntimeController::materialize_event_rules_() {
-  if (this->storage_->static_rules == nullptr)
-    return true;
-  const uint8_t flags = this->storage_in_psram_ ? RAMAllocator<EventRule>::ALLOC_EXTERNAL
-                                              : RAMAllocator<EventRule>::ALLOC_INTERNAL;
-  RAMAllocator<EventRule> allocator(flags);
-  EventRule *rules = allocator.allocate(64);
-  if (rules == nullptr) {
-    this->mark_config_error_();
-    return false;
-  }
-  for (size_t i = 0; i < 64; ++i)
-    new (rules + i) EventRule{};
-  for (size_t i = 0; i < this->event_rule_count_; ++i) {
-    const auto &source = this->storage_->static_rules[i];
-    auto &dest = rules[i];
-    dest.event = source.event;
-    dest.action = source.action;
-    dest.update_count = source.update_count;
-    for (size_t j = 0; j < source.update_count; ++j) {
-      const auto &update = source.updates[j];
-      dest.updates[j] = {this->storage_->activities[update.index].name, update.active, update.index};
-    }
-    size_t offset = 0;
-    auto copy = [this, &source, &offset](auto &names, auto &indices, size_t count) {
-      for (size_t j = 0; j < count; ++j) {
-        indices[j] = source.conditions[offset++];
-        names[j] = this->storage_->activities[indices[j]].name;
-      }
-    };
-    dest.any_count = source.any_count;
-    dest.all_count = source.all_count;
-    dest.none_count = source.none_count;
-    copy(dest.any_active, dest.any_active_index, dest.any_count);
-    copy(dest.all_active, dest.all_active_index, dest.all_count);
-    copy(dest.none_active, dest.none_active_index, dest.none_count);
-  }
-  auto &previous = this->storage_->event_rules;
-  if (previous.entries != nullptr)
-    allocator.deallocate(previous.entries, previous.capacity);
-  previous = {rules, 64};
-  this->storage_->static_rules = nullptr;
-  return true;
-}
-
 void RuntimeController::setup() {
   (void) this->allocate_storage_();
   if (this->config_error_) {
@@ -411,160 +322,6 @@ void RuntimeController::add_activity_policy(const char *activity_name, const cha
   activity.policies[activity.policy_count++] = PolicyValue{policy, value};
 }
 
-void RuntimeController::add_event_activity(const char *event, const char *activity, bool active) {
-  if (!this->allocate_storage_())
-    return;
-  if (event == nullptr || event[0] == '\0' || activity == nullptr || activity[0] == '\0')
-    return;
-  if (this->event_update_count_ >= this->storage_->event_updates.size()) {
-    ESP_LOGE(TAG, "Cannot add event update '%s:%s': maximum reached", event, activity);
-    this->mark_config_error_();
-    return;
-  }
-  this->storage_->event_updates[this->event_update_count_++] = EventActivity{
-      event, activity, active, activity_index_or_invalid(this->find_activity_(activity))};
-}
-
-void RuntimeController::add_event_rule(const char *event, const char *action) {
-  if (!this->allocate_storage_() || !this->materialize_event_rules_())
-    return;
-  if (event == nullptr || event[0] == '\0')
-    return;
-  if (this->event_rule_count_ >= this->storage_->event_rules.size()) {
-    ESP_LOGE(TAG, "Cannot add event rule '%s': maximum reached", event);
-    this->mark_config_error_();
-    return;
-  }
-  this->storage_->event_rules[this->event_rule_count_++] = EventRule{event, action};
-}
-
-void RuntimeController::add_event_rule_update(const char *activity, bool active) {
-  if (!this->allocate_storage_() || !this->materialize_event_rules_())
-    return;
-  if (this->event_rule_count_ == 0 || activity == nullptr || activity[0] == '\0')
-    return;
-  auto &rule = this->storage_->event_rules[this->event_rule_count_ - 1];
-  if (rule.update_count >= std::size(rule.updates)) {
-    ESP_LOGE(TAG, "Cannot add event rule update '%s': maximum reached", activity);
-    this->mark_config_error_();
-    return;
-  }
-  ActivityUpdate update{activity, active, activity_index_or_invalid(this->find_activity_(activity))};
-  rule.updates[rule.update_count++] = update;
-}
-
-void RuntimeController::add_event_rule_any_active(const char *activity) {
-  if (!this->allocate_storage_() || !this->materialize_event_rules_())
-    return;
-  if (this->event_rule_count_ == 0 || activity == nullptr || activity[0] == '\0')
-    return;
-  auto &rule = this->storage_->event_rules[this->event_rule_count_ - 1];
-  if (rule.any_count >= std::size(rule.any_active)) {
-    ESP_LOGE(TAG, "Cannot add event rule any condition '%s': maximum reached", activity);
-    this->mark_config_error_();
-    return;
-  }
-  const size_t index = rule.any_count++;
-  rule.any_active[index] = activity;
-  rule.any_active_index[index] = activity_index_or_invalid(this->find_activity_(activity));
-}
-
-void RuntimeController::add_event_rule_all_active(const char *activity) {
-  if (!this->allocate_storage_() || !this->materialize_event_rules_())
-    return;
-  if (this->event_rule_count_ == 0 || activity == nullptr || activity[0] == '\0')
-    return;
-  auto &rule = this->storage_->event_rules[this->event_rule_count_ - 1];
-  if (rule.all_count >= std::size(rule.all_active)) {
-    ESP_LOGE(TAG, "Cannot add event rule all condition '%s': maximum reached", activity);
-    this->mark_config_error_();
-    return;
-  }
-  const size_t index = rule.all_count++;
-  rule.all_active[index] = activity;
-  rule.all_active_index[index] = activity_index_or_invalid(this->find_activity_(activity));
-}
-
-void RuntimeController::add_event_rule_none_active(const char *activity) {
-  if (!this->allocate_storage_() || !this->materialize_event_rules_())
-    return;
-  if (this->event_rule_count_ == 0 || activity == nullptr || activity[0] == '\0')
-    return;
-  auto &rule = this->storage_->event_rules[this->event_rule_count_ - 1];
-  if (rule.none_count >= std::size(rule.none_active)) {
-    ESP_LOGE(TAG, "Cannot add event rule none condition '%s': maximum reached", activity);
-    this->mark_config_error_();
-    return;
-  }
-  const size_t index = rule.none_count++;
-  rule.none_active[index] = activity;
-  rule.none_active_index[index] = activity_index_or_invalid(this->find_activity_(activity));
-}
-
-void RuntimeController::add_derived_activity(const char *activity) {
-  if (!this->allocate_storage_())
-    return;
-  if (activity == nullptr || activity[0] == '\0')
-    return;
-  if (this->derived_activity_count_ >= this->storage_->derived_activities.size()) {
-    ESP_LOGE(TAG, "Cannot add derived activity '%s': maximum reached", activity);
-    this->mark_config_error_();
-    return;
-  }
-  DerivedActivity derived;
-  derived.activity = activity;
-  derived.activity_index = activity_index_or_invalid(this->find_activity_(activity));
-  this->storage_->derived_activities[this->derived_activity_count_++] = derived;
-}
-
-void RuntimeController::add_derived_any_active(const char *activity) {
-  if (!this->allocate_storage_())
-    return;
-  if (this->derived_activity_count_ == 0 || activity == nullptr || activity[0] == '\0')
-    return;
-  auto &derived = this->storage_->derived_activities[this->derived_activity_count_ - 1];
-  if (derived.any_count >= std::size(derived.any_active)) {
-    ESP_LOGE(TAG, "Cannot add derived any condition '%s': maximum reached", activity);
-    this->mark_config_error_();
-    return;
-  }
-  const size_t index = derived.any_count++;
-  derived.any_active[index] = activity;
-  derived.any_active_index[index] = activity_index_or_invalid(this->find_activity_(activity));
-}
-
-void RuntimeController::add_derived_all_active(const char *activity) {
-  if (!this->allocate_storage_())
-    return;
-  if (this->derived_activity_count_ == 0 || activity == nullptr || activity[0] == '\0')
-    return;
-  auto &derived = this->storage_->derived_activities[this->derived_activity_count_ - 1];
-  if (derived.all_count >= std::size(derived.all_active)) {
-    ESP_LOGE(TAG, "Cannot add derived all condition '%s': maximum reached", activity);
-    this->mark_config_error_();
-    return;
-  }
-  const size_t index = derived.all_count++;
-  derived.all_active[index] = activity;
-  derived.all_active_index[index] = activity_index_or_invalid(this->find_activity_(activity));
-}
-
-void RuntimeController::add_derived_none_active(const char *activity) {
-  if (!this->allocate_storage_())
-    return;
-  if (this->derived_activity_count_ == 0 || activity == nullptr || activity[0] == '\0')
-    return;
-  auto &derived = this->storage_->derived_activities[this->derived_activity_count_ - 1];
-  if (derived.none_count >= std::size(derived.none_active)) {
-    ESP_LOGE(TAG, "Cannot add derived none condition '%s': maximum reached", activity);
-    this->mark_config_error_();
-    return;
-  }
-  const size_t index = derived.none_count++;
-  derived.none_active[index] = activity;
-  derived.none_active_index[index] = activity_index_or_invalid(this->find_activity_(activity));
-}
-
 void RuntimeController::add_action_trigger(const char *name, Trigger<> *trigger) {
   if (!this->allocate_storage_())
     return;
@@ -591,62 +348,6 @@ void RuntimeController::add_event_trigger(const char *name, Trigger<> *trigger) 
   }
   this->storage_->event_triggers[this->event_trigger_count_++] = NamedAction{name, trigger};
 }
-
-void RuntimeController::add_policy_value_trigger(const char *policy, const char *value, Trigger<> *trigger) {
-  if (!this->allocate_storage_())
-    return;
-  if (policy == nullptr || policy[0] == '\0' || value == nullptr || trigger == nullptr)
-    return;
-  if (this->policy_value_action_count_ >= this->storage_->policy_value_actions.size()) {
-    ESP_LOGE(TAG, "Cannot add policy action '%s:%s': maximum reached", policy, value);
-    this->mark_config_error_();
-    return;
-  }
-  this->storage_->policy_value_actions[this->policy_value_action_count_++] = PolicyValueAction{policy, value, trigger};
-}
-
-void RuntimeController::add_policy_output(const char *policy, const char *value, int32_t output) {
-  if (!this->allocate_storage_())
-    return;
-  if (policy == nullptr || policy[0] == '\0' || value == nullptr)
-    return;
-  if (this->policy_output_count_ >= this->storage_->policy_outputs.size()) {
-    ESP_LOGE(TAG, "Cannot add policy output '%s:%s': maximum reached", policy, value);
-    this->mark_config_error_();
-    return;
-  }
-  this->storage_->policy_outputs[this->policy_output_count_++] = PolicyOutput{policy, value, output};
-}
-
-void RuntimeController::set_policy_change_trigger(const char *policy, Trigger<int32_t> *trigger) {
-  if (!this->allocate_storage_())
-    return;
-  if (policy == nullptr || policy[0] == '\0' || trigger == nullptr)
-    return;
-  if (this->policy_change_trigger_count_ >= this->storage_->policy_change_triggers.size()) {
-    ESP_LOGE(TAG, "Cannot add policy on_change '%s': maximum reached", policy);
-    this->mark_config_error_();
-    return;
-  }
-  this->storage_->policy_change_triggers[this->policy_change_trigger_count_++] = PolicyChangeTrigger{policy, trigger};
-}
-
-#ifdef USE_RUNTIME_CONTROLLER_LED
-void RuntimeController::add_led_state(const char *state, float red, float green, float blue, float brightness,
-                                      const char *effect) {
-  if (!this->allocate_storage_())
-    return;
-  if (state == nullptr || state[0] == '\0')
-    return;
-  if (this->led_state_count_ >= this->storage_->led_states.size()) {
-    ESP_LOGE(TAG, "Cannot add LED state '%s': maximum reached", state);
-    this->mark_config_error_();
-    return;
-  }
-  this->storage_->led_states[this->led_state_count_++] = LedState{state, red, green, blue, brightness, effect};
-}
-
-#endif
 
 #ifdef USE_RUNTIME_CONTROLLER_VOIP
 void RuntimeController::on_voip_event() {
@@ -707,7 +408,7 @@ void RuntimeController::event(const char *name) {
     const auto *static_rules = this->storage_->static_rules;
     const char *event = static_rules != nullptr ? static_rules[i].event : this->storage_->event_rules[i].event;
     const char *action = static_rules != nullptr ? static_rules[i].action : this->storage_->event_rules[i].action;
-    if (!str_eq(event, name))
+    if (!runtime_name_equal(event, name))
       continue;
     event_known = true;
     if (!this->rule_matches_(i))
@@ -725,7 +426,7 @@ void RuntimeController::event(const char *name) {
 
   for (size_t i = 0; i < this->event_update_count_; i++) {
     const auto &update = this->storage_->event_updates[i];
-    if (str_eq(update.event, name)) {
+    if (runtime_name_equal(update.event, name)) {
       event_known = true;
       changed |= update.activity_index != INVALID_ACTIVITY
                      ? this->apply_activity_update_by_index_(update.activity_index, update.active)
@@ -850,173 +551,6 @@ bool RuntimeController::is_activity_active_(const char *name, uint8_t index) con
   return this->is_activity_active(name);
 }
 
-template<typename Matcher> bool RuntimeController::matches_(const Matcher &matcher) const {
-  if (matcher.any_count > 0) {
-    bool any = false;
-    for (size_t i = 0; i < matcher.any_count; i++)
-      any |= this->is_activity_active_(matcher.any_active[i], matcher.any_active_index[i]);
-    if (!any)
-      return false;
-  }
-  for (size_t i = 0; i < matcher.all_count; i++) {
-    if (!this->is_activity_active_(matcher.all_active[i], matcher.all_active_index[i]))
-      return false;
-  }
-  for (size_t i = 0; i < matcher.none_count; i++) {
-    if (this->is_activity_active_(matcher.none_active[i], matcher.none_active_index[i]))
-      return false;
-  }
-  return true;
-}
-
-bool RuntimeController::rule_matches_(size_t index) const {
-  if (this->storage_->static_rules == nullptr)
-    return this->matches_(this->storage_->event_rules[index]);
-  const auto &rule = this->storage_->static_rules[index];
-  size_t offset = 0;
-  bool any = rule.any_count == 0;
-  for (size_t i = 0; i < rule.any_count; ++i)
-    any |= this->storage_->activities[rule.conditions[offset++]].active;
-  if (!any)
-    return false;
-  for (size_t i = 0; i < rule.all_count; ++i)
-    if (!this->storage_->activities[rule.conditions[offset++]].active)
-      return false;
-  for (size_t i = 0; i < rule.none_count; ++i)
-    if (this->storage_->activities[rule.conditions[offset++]].active)
-      return false;
-  return true;
-}
-
-bool RuntimeController::apply_rule_updates_(size_t index) {
-  bool changed = false;
-  if (this->storage_->static_rules != nullptr) {
-    const auto &rule = this->storage_->static_rules[index];
-    for (size_t i = 0; i < rule.update_count; ++i)
-      changed |= this->apply_activity_update_by_index_(rule.updates[i].index, rule.updates[i].active);
-  } else {
-    const auto &rule = this->storage_->event_rules[index];
-    for (size_t i = 0; i < rule.update_count; ++i)
-      changed |= this->apply_activity_update_(rule.updates[i]);
-  }
-  return changed;
-}
-
-bool RuntimeController::derived_matches_(const RuntimeController::DerivedActivity &derived) const {
-  return this->matches_(derived);
-}
-
-bool RuntimeController::apply_derived_activities_() {
-  bool changed = false;
-  // Derived activities may depend on earlier or later derived entries. Resolve
-  // the acyclic graph to a fixed point so YAML list order cannot change state.
-  // Validation rejects cycles; at most N passes are needed for N nodes.
-  for (size_t pass = 0; pass < this->derived_activity_count_; pass++) {
-    bool pass_changed = false;
-    for (size_t i = 0; i < this->derived_activity_count_; i++) {
-      const auto &derived = this->storage_->derived_activities[i];
-      pass_changed |= derived.activity_index != INVALID_ACTIVITY
-                          ? this->set_activity_value_by_index_(derived.activity_index, this->derived_matches_(derived))
-                          : this->set_activity_value_(derived.activity, this->derived_matches_(derived));
-    }
-    changed |= pass_changed;
-    if (!pass_changed)
-      break;
-  }
-  return changed;
-}
-
-void RuntimeController::publish_outputs_() {
-#ifdef USE_RUNTIME_CONTROLLER_OUTPUT_SCRIPT
-  if (this->output_script_ != nullptr)
-    this->output_script_->execute();
-#endif
-}
-
-void RuntimeController::publish_state_outputs_() {
-  // Plain globals are the published snapshot. Write every binding (including
-  // policies that disappeared) before invoking any policy or output callback.
-  for (size_t i = 0; i < this->policy_global_output_count_; i++) {
-    const auto &target = this->storage_->policy_global_outputs[i];
-    if (target.set != nullptr) {
-      const char *value = find_policy_value(this->resolved_policies_, target.policy, nullptr);
-      target.set(target.target, this->resolve_policy_output_(target.policy, value));
-    }
-  }
-  if (this->activity_mask_output_.target != nullptr && this->activity_mask_output_.set != nullptr)
-    this->activity_mask_output_.set(this->activity_mask_output_.target, this->generic_activity_mask_);
-  if (this->sequence_output_.target != nullptr && this->sequence_output_.set != nullptr)
-    this->sequence_output_.set(this->sequence_output_.target, this->sequence_);
-}
-
-void RuntimeController::apply_generic_outputs_() {
-  struct PolicyWinner {
-    const char *policy{nullptr};
-    const char *value{nullptr};
-    int16_t priority{-32768};
-#ifdef USE_RUNTIME_CONTROLLER_DEBUG
-    const char *source_activity{nullptr};
-#endif
-  };
-
-  ResolvedPolicies output;
-  PolicyWinner winners[MAX_POLICIES]{};
-  size_t winner_count = 0;
-
-  for (size_t i = 0; i < this->activity_count_; i++) {
-    const auto &activity = this->storage_->activities[i];
-    if (!activity.active)
-      continue;
-    output.mask |= activity.bit;
-
-    for (size_t j = 0; j < activity.policy_count; j++) {
-      const auto &candidate = activity.policies[j];
-      if (candidate.policy == nullptr || candidate.policy[0] == '\0' || candidate.value == nullptr)
-        continue;
-
-      PolicyWinner *winner = nullptr;
-      for (size_t k = 0; k < winner_count; k++) {
-        if (str_eq(winners[k].policy, candidate.policy)) {
-          winner = &winners[k];
-          break;
-        }
-      }
-      if (winner == nullptr) {
-        if (winner_count >= MAX_POLICIES)
-          continue;
-        winner = &winners[winner_count++];
-        winner->policy = candidate.policy;
-      }
-      int16_t priority = activity.priority;
-#ifdef USE_RUNTIME_CONTROLLER_PRESENTATION_PRIORITY
-      if ((this->presentation_priority_mask_ & activity.bit) != 0 &&
-          (str_eq(candidate.policy, "presentation") || str_eq(candidate.policy, "led_status") ||
-           str_eq(candidate.policy, "display_status")))
-        priority = this->storage_->presentation_priorities[i];
-#endif
-      if (priority >= winner->priority) {
-        winner->priority = priority;
-        winner->value = candidate.value;
-#ifdef USE_RUNTIME_CONTROLLER_DEBUG
-        winner->source_activity = activity.name;
-#endif
-      }
-    }
-  }
-
-  output.value_count = winner_count;
-  for (size_t i = 0; i < winner_count; i++) {
-    output.values[i].policy = winners[i].policy;
-    output.values[i].value = winners[i].value;
-#ifdef USE_RUNTIME_CONTROLLER_DEBUG
-    output.values[i].source_activity = winners[i].source_activity;
-#endif
-  }
-
-  this->generic_activity_mask_ = output.mask;
-  this->resolved_policies_ = output;
-}
-
 bool RuntimeController::set_activity_value_(const char *name, bool active) {
   int index = this->find_activity_(name);
   if (index < 0) {
@@ -1064,7 +598,7 @@ bool RuntimeController::apply_activity_update_by_index_(int index, bool active) 
       if (i == static_cast<size_t>(index))
         continue;
       ActivityConfig &peer = this->storage_->activities[i];
-      if (str_eq(peer.group, activity.group) && peer.active) {
+      if (runtime_name_equal(peer.group, activity.group) && peer.active) {
         peer.active = false;
         changed = true;
       }
@@ -1084,7 +618,7 @@ void RuntimeController::commit_outputs_(const char *reason, uint32_t old_mask, c
       const char *policy = this->resolved_policies_.values[i].policy;
       const char *old_value = find_policy_value(old_policies, policy, nullptr);
       const char *new_value = this->resolved_policies_.values[i].value;
-      policy_changed = old_value == nullptr || new_value == nullptr || !str_eq(old_value, new_value);
+      policy_changed = old_value == nullptr || new_value == nullptr || !runtime_name_equal(old_value, new_value);
     }
     if (!policy_changed)
       return;
@@ -1141,114 +675,11 @@ bool RuntimeController::sync_voip_activity_(uint8_t index) {
 
 #endif
 
-void RuntimeController::run_policy_actions_(const ResolvedPolicies &old_policies, const ResolvedPolicies &new_policies) {
-  auto apply_change = [this, &old_policies](const char *policy, const char *value) {
-#ifdef USE_RUNTIME_CONTROLLER_PRESENTATION_TRIGGER
-    if (str_eq(policy, "presentation") && this->presentation_trigger_ != nullptr) {
-      const char *previous = find_policy_value(old_policies, policy, "");
-      this->presentation_trigger_->trigger(previous, value != nullptr ? value : "");
-    }
-#endif
-#ifdef USE_RUNTIME_CONTROLLER_LED
-    if (str_eq(policy, "led_status"))
-      this->apply_led_state_(value);
-#endif
-    for (size_t j = 0; j < this->policy_value_action_count_; j++) {
-      const auto &action = this->storage_->policy_value_actions[j];
-      if (value != nullptr && str_eq(action.policy, policy) && str_eq(action.value, value)) {
-#ifdef USE_RUNTIME_CONTROLLER_DEBUG
-        if (this->debug_)
-          ESP_LOGI(TAG, "POLICY seq=%" PRIu32 " %s=%s", this->sequence_, policy, value);
-#endif
-        action.trigger->trigger();
-      }
-    }
-    const int32_t output = this->resolve_policy_output_(policy, value);
-    for (size_t j = 0; j < this->policy_change_trigger_count_; j++) {
-      const auto &trigger = this->storage_->policy_change_triggers[j];
-      if (str_eq(trigger.policy, policy)) {
-#ifdef USE_RUNTIME_CONTROLLER_DEBUG
-        if (this->debug_) {
-          ESP_LOGI(TAG, "POLICY_CHANGE seq=%" PRIu32 " %s=%s output=%" PRId32, this->sequence_, policy,
-                   value != nullptr ? value : "(unset)", output);
-        }
-#endif
-        trigger.trigger->trigger(output);
-      }
-    }
-  };
-
-  for (size_t i = 0; i < new_policies.value_count; i++) {
-    const char *policy = new_policies.values[i].policy;
-    const char *value = new_policies.values[i].value;
-    const char *old_value = find_policy_value(old_policies, policy, nullptr);
-    if (str_eq(old_value, value))
-      continue;
-    apply_change(policy, value);
-  }
-  // A policy can disappear when its last owning activity deactivates. Reset
-  // bound globals/on_change outputs instead of leaving their previous value
-  // latched indefinitely.
-  for (size_t i = 0; i < old_policies.value_count; i++) {
-    const char *policy = old_policies.values[i].policy;
-    if (find_policy_value(new_policies, policy, nullptr) == nullptr)
-      apply_change(policy, nullptr);
-  }
-}
-
-#ifdef USE_RUNTIME_CONTROLLER_LED
-void RuntimeController::apply_led_state_(const char *state) {
-  if (this->led_light_ == nullptr)
-    return;
-  if (state == nullptr) {
-    auto call = this->led_light_->turn_off();
-    call.set_save(false);
-    call.perform();
-    return;
-  }
-  const LedState *match = nullptr;
-  for (size_t i = 0; i < this->led_state_count_; i++) {
-    if (str_eq(this->storage_->led_states[i].state, state)) {
-      match = &this->storage_->led_states[i];
-      break;
-    }
-  }
-  if (match == nullptr) {
-    ESP_LOGW(TAG, "No LED mapping for led_status '%s'", state);
-    return;
-  }
-  if (match->brightness <= 0.0f) {
-    auto call = this->led_light_->turn_off();
-    call.set_save(false);
-    call.perform();
-    return;
-  }
-  auto call = this->led_light_->turn_on();
-  call.set_rgb(match->red, match->green, match->blue);
-  call.set_brightness(match->brightness);
-  call.set_effect(match->effect != nullptr ? match->effect : "None");
-  call.set_save(false);
-  call.perform();
-}
-
-#endif
-
-int32_t RuntimeController::resolve_policy_output_(const char *policy, const char *value) const {
-  if (policy == nullptr || value == nullptr)
-    return 0;
-  for (size_t i = 0; i < this->policy_output_count_; i++) {
-    const auto &entry = this->storage_->policy_outputs[i];
-    if (str_eq(entry.policy, policy) && str_eq(entry.value, value))
-      return entry.output;
-  }
-  return 0;
-}
-
 int RuntimeController::find_activity_(const char *name) const {
   if (this->storage_ == nullptr || name == nullptr)
     return -1;
   for (size_t i = 0; i < this->activity_count_; i++) {
-    if (str_eq(this->storage_->activities[i].name, name))
+    if (runtime_name_equal(this->storage_->activities[i].name, name))
       return static_cast<int>(i);
   }
   return -1;
@@ -1258,7 +689,7 @@ int RuntimeController::find_action_(const char *name) const {
   if (this->storage_ == nullptr || name == nullptr)
     return -1;
   for (size_t i = 0; i < this->action_count_; i++) {
-    if (str_eq(this->storage_->actions[i].name, name))
+    if (runtime_name_equal(this->storage_->actions[i].name, name))
       return static_cast<int>(i);
   }
   return -1;
@@ -1268,7 +699,7 @@ int RuntimeController::find_event_trigger_(const char *name) const {
   if (this->storage_ == nullptr || name == nullptr)
     return -1;
   for (size_t i = 0; i < this->event_trigger_count_; i++) {
-    if (str_eq(this->storage_->event_triggers[i].name, name))
+    if (runtime_name_equal(this->storage_->event_triggers[i].name, name))
       return static_cast<int>(i);
   }
   return -1;
@@ -1401,17 +832,17 @@ void RuntimeController::run_named_action_(const char *name, const char *source_e
   // passes a temporary std::string whose c_str() expires after play().
   name = this->storage_->actions[action_index].name;
 #ifdef USE_RUNTIME_CONTROLLER_VOICE_MEDIA
-  if (str_eq(name, "stop_announcement")) {
+  if (runtime_name_equal(name, "stop_announcement")) {
     // Only the profile's rejection is conditional. An explicit user action
     // keeps its normal meaning, including when it replaces a queued rejection.
     bool explicit_pending = false;
     if (this->announcement_stop_.reason == AnnouncementStopReason::NONE) {
       for (const char *pending : this->storage_->pending_actions)
-        explicit_pending |= str_eq(pending, name);
+        explicit_pending |= runtime_name_equal(pending, name);
     }
     if (!explicit_pending) {
       this->announcement_stop_ = AnnouncementStopContext{};
-      if (str_eq(source_event, "announcement_started")) {
+      if (runtime_name_equal(source_event, "announcement_started")) {
         this->announcement_stop_.run = this->voice_run_generation_;
         this->announcement_stop_.playback = this->announcement_generation_;
         this->announcement_stop_.reason = this->is_activity_active("va_stopping")
@@ -1422,7 +853,7 @@ void RuntimeController::run_named_action_(const char *name, const char *source_e
   }
 #endif
   for (const char *pending : this->storage_->pending_actions) {
-    if (str_eq(pending, name)) {
+    if (runtime_name_equal(pending, name)) {
 #ifdef USE_RUNTIME_CONTROLLER_DEBUG
       if (this->debug_)
         ESP_LOGI(TAG, "ACTION_SKIP_DUP seq=%" PRIu32 " name=%s", this->sequence_, name);
@@ -1443,7 +874,7 @@ void RuntimeController::run_named_action_(const char *name, const char *source_e
 
 void RuntimeController::execute_named_action_(const char *name) {
 #ifdef USE_RUNTIME_CONTROLLER_VOICE_MEDIA
-  if (str_eq(name, "stop_announcement")) {
+  if (runtime_name_equal(name, "stop_announcement")) {
     if (!this->announcement_stop_is_current_()) {
 #ifdef USE_RUNTIME_CONTROLLER_DEBUG
       if (this->debug_)
@@ -1470,8 +901,8 @@ void RuntimeController::execute_named_action_(const char *name) {
 #ifdef USE_RUNTIME_CONTROLLER_VOICE_MEDIA
 bool RuntimeController::update_announcement_context_(const char *event) {
   auto &stop = this->announcement_stop_;
-  if (str_eq(event, "va_start") || str_eq(event, "announcement_started")) {
-    if (str_eq(event, "va_start"))
+  if (runtime_name_equal(event, "va_start") || runtime_name_equal(event, "announcement_started")) {
+    if (runtime_name_equal(event, "va_start"))
       ++this->voice_run_generation_;
     else
       ++this->announcement_generation_;
@@ -1481,10 +912,10 @@ bool RuntimeController::update_announcement_context_(const char *event) {
   }
   if (stop.run != this->voice_run_generation_ || stop.playback != this->announcement_generation_)
     return false;
-  if ((str_eq(event, "media_idle") || str_eq(event, "media_paused") || str_eq(event, "media_playing")) &&
+  if ((runtime_name_equal(event, "media_idle") || runtime_name_equal(event, "media_paused") || runtime_name_equal(event, "media_playing")) &&
       this->is_activity_active("announcement"))
     stop.drained = true;
-  if (str_eq(event, "va_responding") && stop.reason == AnnouncementStopReason::PIPELINE_BUSY &&
+  if (runtime_name_equal(event, "va_responding") && stop.reason == AnnouncementStopReason::PIPELINE_BUSY &&
       !this->is_activity_active("va_barging") && !this->is_activity_active("va_stopping")) {
     // Playback can precede the deferred public VA phase. Adopt its observed
     // completion too, even if a very short response has already drained.
@@ -1518,11 +949,11 @@ bool RuntimeController::announcement_stop_is_current_() const {
     if (pending.kind != PendingEventKind::EVENT)
       continue;
     const char *event = pending.name;
-    if (str_eq(event, "va_start") || str_eq(event, "announcement_started") || str_eq(event, "media_idle") ||
-        str_eq(event, "media_paused") || str_eq(event, "media_playing") || str_eq(event, "va_idle") ||
-        str_eq(event, "va_error") || str_eq(event, "va_client_disconnected") || str_eq(event, "voice_stop"))
+    if (runtime_name_equal(event, "va_start") || runtime_name_equal(event, "announcement_started") || runtime_name_equal(event, "media_idle") ||
+        runtime_name_equal(event, "media_paused") || runtime_name_equal(event, "media_playing") || runtime_name_equal(event, "va_idle") ||
+        runtime_name_equal(event, "va_error") || runtime_name_equal(event, "va_client_disconnected") || runtime_name_equal(event, "voice_stop"))
       return false;
-    if (str_eq(event, "va_responding") && !stopping && !barging)
+    if (runtime_name_equal(event, "va_responding") && !stopping && !barging)
       return false;
   }
   return true;

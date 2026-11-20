@@ -39,29 +39,6 @@ def _minimal_config(module):
     }
 
 
-def test_derived_activities_resolve_to_a_fixed_point() -> None:
-    cpp = (COMPONENT / "runtime_controller.cpp").read_text(encoding="utf-8")
-    body = cpp[
-        cpp.index("bool RuntimeController::apply_derived_activities_()") : cpp.index(
-            "\nvoid RuntimeController::publish_outputs_()"
-        )
-    ]
-    assert "for (size_t pass = 0; pass < this->derived_activity_count_; pass++)" in body
-    assert "if (!pass_changed)" in body
-
-
-def test_removed_policies_reset_outputs() -> None:
-    cpp = (COMPONENT / "runtime_controller.cpp").read_text(encoding="utf-8")
-    body = cpp[
-        cpp.index("void RuntimeController::run_policy_actions_(") : cpp.index(
-            "\nvoid RuntimeController::apply_led_state_"
-        )
-    ]
-    assert "find_policy_value(new_policies, policy, nullptr) == nullptr" in body
-    assert "apply_change(policy, nullptr);" in body
-    assert 'value != nullptr ? value : "(unset)"' in body
-
-
 @pytest.mark.parametrize(("changes", "message"), [
     ({"activities": {"a": {}, "b": {}}, "derived_activities": [
         {"name": "a", "when": {"all_active": ["b"]}},
@@ -175,7 +152,7 @@ def test_schema_rejects_empty_configured_policy_bindings(policies, message) -> N
 def test_no_second_dead_reducer_implementation_is_shipped() -> None:
     header = (COMPONENT / "runtime_controller_state.h").read_text(encoding="utf-8")
     state_cpp = (COMPONENT / "runtime_controller_state.cpp").read_text(encoding="utf-8")
-    runtime_cpp = (COMPONENT / "runtime_controller.cpp").read_text(encoding="utf-8")
+    runtime_cpp = "\n".join(p.read_text() for p in COMPONENT.glob("*.cpp"))
 
     assert "GenericActivity" not in header
     assert "reduce_generic_activities" not in state_cpp

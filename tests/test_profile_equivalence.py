@@ -73,8 +73,7 @@ int main() {
         "g++", "-std=c++17", "-DUSE_RUNTIME_CONTROLLER_VOIP",
         *(["-DTEST_SOURCE_OBSERVERS"] if observers else []),
         "-I", str(ROOT / "tests/fixtures/core/stubs"), "-I", str(component),
-        str(cpp), str(component / "runtime_controller.cpp"),
-        str(component / "runtime_controller_state.cpp"), "-o", str(binary),
+        str(cpp), *map(str, sorted(component.glob("*.cpp"))), "-o", str(binary),
     ], capture_output=True, text=True)
     assert compile_result.returncode == 0, compile_result.stderr
     return binary

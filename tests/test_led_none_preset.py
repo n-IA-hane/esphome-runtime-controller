@@ -108,7 +108,7 @@ int main() {
     subprocess.run([
         "g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-DUSE_RUNTIME_CONTROLLER_LED",
         "-I", str(stubs), "-I", str(component), str(source),
-        str(component / "runtime_controller.cpp"), str(component / "runtime_controller_state.cpp"),
+        *map(str, sorted(component.glob("*.cpp"))),
         "-o", str(binary),
     ], check=True, capture_output=True, text=True)
     subprocess.run([str(binary)], check=True, capture_output=True, text=True)

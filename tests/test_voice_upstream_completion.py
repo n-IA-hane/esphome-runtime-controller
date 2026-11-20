@@ -268,8 +268,7 @@ int main(int argc, char **argv) {
         "-DUSE_RUNTIME_CONTROLLER_MEDIA_PLAYER", "-DUSE_RUNTIME_CONTROLLER_VOICE_MEDIA",
         "-I", str(stubs), "-I", str(COMPONENT),
         "-I", str(ROOT), str(source),
-        *(str(COMPONENT / name) for name in (
-            "runtime_controller.cpp", "runtime_controller_state.cpp", "runtime_network_observers.cpp")),
+        *map(str, sorted(COMPONENT.glob("*.cpp"))),
         "-o", str(binary),
     ], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

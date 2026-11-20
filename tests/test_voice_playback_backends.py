@@ -161,8 +161,7 @@ int main(int argc, char **argv) {
         "g++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
         "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
         "-I", str(STUBS), "-I", str(COMPONENT), str(source),
-        str(COMPONENT / "runtime_controller.cpp"),
-        str(COMPONENT / "runtime_controller_state.cpp"), "-o", str(binary),
+        *map(str, sorted(COMPONENT.glob("*.cpp"))), "-o", str(binary),
     ], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     result = subprocess.run([str(binary), backend, order], capture_output=True, text=True)

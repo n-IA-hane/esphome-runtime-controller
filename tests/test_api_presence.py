@@ -49,8 +49,7 @@ def presence_binary(tmp_path_factory):
         "-DUSE_RUNTIME_CONTROLLER_API_CLIENT_OUTPUT",
         "-I", str(stubs), "-I", str(implementation), "-I", str(ROOT),
         str(ROOT / "tests/fixtures/api/presence.cpp"),
-        str(implementation / "runtime_controller.cpp"),
-        str(implementation / "runtime_controller_state.cpp"), str(observer), "-o", str(binary),
+        *map(str, sorted(path for path in implementation.glob("*.cpp") if path.name != "runtime_network_observers.cpp")), str(observer), "-o", str(binary),
     ]
     result = subprocess.run(command, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

@@ -196,6 +196,7 @@ class RuntimeController : public Component {
   template<typename Matcher> bool matches_(const Matcher &matcher) const;
   bool rule_matches_(size_t index) const;
   bool apply_rule_updates_(size_t index);
+  void materialize_rule_(const StaticEventRule &source, EventRule &dest) const;
   bool materialize_event_rules_();
   bool derived_matches_(const DerivedActivity &derived) const;
   bool is_activity_active_(const char *name, uint8_t index) const;
@@ -223,6 +224,7 @@ class RuntimeController : public Component {
   AnnouncementStopContext announcement_stop_{};
 #endif
   void run_event_trigger_(const char *name);
+  void apply_policy_change_(const char *policy, const char *previous, const char *value);
   void run_policy_actions_(const ResolvedPolicies &old_policies, const ResolvedPolicies &new_policies);
 #ifdef USE_RUNTIME_CONTROLLER_LED
   void apply_led_state_(const char *state);

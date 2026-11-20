@@ -109,8 +109,7 @@ int main(){
         "g++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
         "-DUSE_RUNTIME_CONTROLLER_SOURCE_EVENTS", "-DUSE_RUNTIME_CONTROLLER_VOICE_ASSISTANT",
         "-DUSE_RUNTIME_CONTROLLER_API", "-I", str(stubs), "-I", str(implementation), "-I", str(ROOT),
-        str(source), *(str(implementation / name) for name in (
-            "runtime_controller.cpp", "runtime_controller_state.cpp", "runtime_network_observers.cpp")),
+        str(source), *map(str, sorted(implementation.glob("*.cpp"))),
         "-o", str(binary),
     ], capture_output=True, text=True)
     assert compiled.returncode == 0, compiled.stderr
@@ -191,8 +190,7 @@ int main() {
     result = subprocess.run([
         "g++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
         "-DUSE_RUNTIME_CONTROLLER_MEDIA_PLAYER", "-I", str(stubs), "-I", str(implementation), "-I", str(ROOT),
-        str(main), *(str(implementation / name) for name in (
-            "runtime_controller.cpp", "runtime_controller_state.cpp", "runtime_network_observers.cpp")),
+        str(main), *map(str, sorted(implementation.glob("*.cpp"))),
         "-o", str(binary),
     ], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

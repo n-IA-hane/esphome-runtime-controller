@@ -48,8 +48,7 @@ def core_binary(request, tmp_path_factory):
         "-I",
         str(COMPONENT),
         str(FIXTURES / "runtime_controller_core_test.cpp"),
-        str(COMPONENT / "runtime_controller.cpp"),
-        str(COMPONENT / "runtime_controller_state.cpp"),
+        *map(str, sorted(COMPONENT.glob("*.cpp"))),
         "-o",
         str(binary),
     ]

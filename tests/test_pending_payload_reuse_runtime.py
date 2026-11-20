@@ -53,8 +53,7 @@ int main(){
     binary = tmp_path / "mixed"
     command = ["g++", "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-misleading-indentation", "-g",
         "-fsanitize=address,undefined", "-fno-pie", "-no-pie", "-DUSE_RUNTIME_CONTROLLER_VOIP", "-DUSE_RUNTIME_CONTROLLER_DEBUG",
-        "-I", str(ROOT / "tests/fixtures/core/stubs"), "-I", str(COMPONENT), str(source), str(COMPONENT / "runtime_controller.cpp"),
-        str(COMPONENT / "runtime_controller_state.cpp"), "-o", str(binary)]
+        "-I", str(ROOT / "tests/fixtures/core/stubs"), "-I", str(COMPONENT), str(source), *map(str, sorted(COMPONENT.glob("*.cpp"))), "-o", str(binary)]
     result = subprocess.run(command, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
     result = subprocess.run([binary], capture_output=True, text=True, timeout=10)
