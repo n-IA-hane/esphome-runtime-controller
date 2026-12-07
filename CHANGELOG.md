@@ -1,10 +1,11 @@
 # Changelog
 
-## 2026.12.0-dev
+## 2026.12.0
+
+Changes since stable **2026.11.0**.
 
 - Add the immutable coordinated Core 373 to host CI while retaining the
   independent Core 10 compatibility check.
-Changes since stable **2026.11.0**.
 
 - Store resolved activity indices instead of name pointers in the sixteen
   queued input payloads. On the S3 and P4 toolchains, pending-event storage is

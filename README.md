@@ -2,7 +2,7 @@
 
 *Developed and maintained by n-IA-hane, with community contributions and support. [❤️ Sponsor the project](https://github.com/sponsors/n-IA-hane)*
 
-[Release 2026.11.0](https://github.com/n-IA-hane/esphome-runtime-controller/releases/tag/v2026.11.0) uses the coordinated `main` sources.
+[Release 2026.12.0](https://github.com/n-IA-hane/esphome-runtime-controller/releases/tag/v2026.12.0) uses the coordinated `main` sources.
 
 Runtime Controller coordinates the visible state and shared controls of an
 ESPHome device that combines music, Voice Assistant, calls and timers.
@@ -17,11 +17,11 @@ happening; priorities decide what the LED, display, ringtone and audio controls
 should do. The audio components still own playback and the VoIP component still
 owns calls.
 
-Stable release: [2026.11.0](https://github.com/n-IA-hane/esphome-runtime-controller/releases/tag/v2026.11.0).
+Stable release: [2026.12.0](https://github.com/n-IA-hane/esphome-runtime-controller/releases/tag/v2026.12.0).
 Requires ESPHome **2026.10.0 or newer**. See the
-[changes since 2026.10.1](CHANGELOG.md) and [migration guide](MIGRATION.md).
+[changes since 2026.11.0](CHANGELOG.md) and [migration guide](MIGRATION.md).
 
-Development pending queues use the official ESPHome `StaticRingBuffer`, with
+Pending queues use the official ESPHome `StaticRingBuffer`, with
 sixteen entries for input events/update batches and sixteen for named actions.
 FIFO order, action deduplication and bounded draining are unchanged; work
 created by a drain waits for a later main-loop turn. This stabilization was
