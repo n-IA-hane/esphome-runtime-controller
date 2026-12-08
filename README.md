@@ -7,6 +7,8 @@
 Runtime Controller coordinates the visible state and shared controls of an
 ESPHome device that combines music, Voice Assistant, calls and timers.
 
+![N-IA-Hane closes an engraved ESP32 puzzle box, drawing hooked chains and spectral chaos back inside; the sealed device obeys STAY. Runtime Controller contains embedded complexity.](docs/images/runtime-controller-overview.png)
+
 For example, music is playing when a call arrives. The LED should show the call,
 but the device must still remember that music is playing. When the call ends,
 the LED should return to the music indication. A callback from the music player
