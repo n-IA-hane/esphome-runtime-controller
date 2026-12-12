@@ -133,6 +133,17 @@ runtime_controller:
         assert cpp.count(hook + "()") == 1, hook
     assert "user-before-delay" in cpp and "user-after-delay" in cpp
     assert "user-api-connected" in cpp and "resolved-listening" in cpp
+    # Each API hook keeps one observer. ESPHome 2026.12 uses callbacks with
+    # borrowed StringRef arguments, while earlier releases use triggers.
+    for event in ("connected", "disconnected"):
+        api_action, = re.findall(rf'(\w+)->set_event\("api_{event}"\)', cpp)
+        callback = f"->set_on_client_{event}_callback("
+        if callback in cpp:
+            assert cpp.count(callback) == 1
+            assert f"{api_action}->set_text([](StringRef client_info, StringRef client_address) -> std::string" in cpp
+        else:
+            # The Voice Assistant owns separate hooks with the same names.
+            assert len(re.findall(rf"Automation<std::string, std::string>\(\w+->get_client_{event}_trigger\(\)\)", cpp)) == 1
     assert "user-wake-word" in cpp
     assert "SourceEventAction" in cpp and 'set_event("va_start")' in cpp
     assert "set_presentation_trigger" in cpp

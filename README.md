@@ -26,10 +26,10 @@ Requires ESPHome **2026.10.0 or newer**. See the
 Development pending queues use the official ESPHome `StaticRingBuffer`, with
 sixteen entries for input events/update batches and sixteen for named actions.
 FIFO order, action deduplication and bounded draining are unchanged; work
-created by a drain waits for a later main-loop turn. This stabilization was
-host-tested against official core commit
-`373224c141dceadbb67ace263040cbfc802c5968` (`2026.12.0.dev0`), separately from
-board and media qualification.
+created by a drain waits for a later main-loop turn. CI tests this contract
+with the minimum release and the official
+ESPHome 2026.12.0b3 source at `ab3a972e4143dc1e7255253b0943829ee3fae25b`.
+Board and media qualification run separately.
 
 Native observers use the official ESPHome media player, Voice Assistant,
 Micro Wake Word and API automation interfaces. Replacement providers for those
