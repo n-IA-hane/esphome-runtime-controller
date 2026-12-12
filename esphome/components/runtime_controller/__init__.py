@@ -242,7 +242,7 @@ def _attach_source_observers(config):
 
 
 CONFIG_SCHEMA = cv.All(
-    cv.require_esphome_version(2026, 10, 0),
+    cv.require_esphome_version(2026, 12, 0),
     _prepare_presentation,
     cv.Schema(
         {

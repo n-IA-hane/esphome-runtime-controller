@@ -5,6 +5,18 @@ import pytest
 from test_runtime_controller_contract import _load_component_module, _minimal_config
 
 
+def test_standalone_controller_requires_esphome_2026_12(monkeypatch):
+    module = _load_component_module()
+    for version in ("2026.10.0", "2026.11.0", "2026.11.9"):
+        monkeypatch.setattr(module.cv, "ESPHOME_VERSION", version)
+        with pytest.raises(module.cv.Invalid, match="at least ESPHome version 2026.12.0"):
+            module.CONFIG_SCHEMA({})
+    for version in ("2026.12.0b3", "2026.12.0", "2027.1.0"):
+        monkeypatch.setattr(module.cv, "ESPHOME_VERSION", version)
+        value = {}
+        assert module.CONFIG_SCHEMA.validators[0](value) is value
+
+
 def test_group_rejects_multiple_initial_members():
     module = _load_component_module()
     config = _minimal_config(module)

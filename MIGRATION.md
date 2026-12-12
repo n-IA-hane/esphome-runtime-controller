@@ -1,9 +1,10 @@
 # Updating Runtime Controller
 
-Use ESPHome **2026.10.0 or newer**. Update the firmware packages from the Intercom
-repository together with Runtime Controller, then rebuild and upload the device.
-This is a firmware dependency update, not a requirement to match the version of
-the Home Assistant integration.
+The next release requires ESPHome **2026.12.0 or newer** for all installations.
+Upgrade the builder first, including when you use Runtime Controller on its
+own. If you use Intercom packages, update them together with the component.
+Validate your YAML, then rebuild and upload the firmware. Published versions
+retain their original requirements.
 
 The easiest path is to start from an updated
 [maintained device YAML](https://github.com/n-IA-hane/esphome-intercom/tree/main/yamls)

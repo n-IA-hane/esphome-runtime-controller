@@ -20,15 +20,19 @@ should do. The audio components still own playback and the VoIP component still
 owns calls.
 
 Stable release: [2026.11.0](https://github.com/n-IA-hane/esphome-runtime-controller/releases/tag/v2026.11.0).
-Requires ESPHome **2026.10.0 or newer**. See the
+See the
 [changes since 2026.10.1](CHANGELOG.md) and [migration guide](MIGRATION.md).
+
+**Breaking change for the next release.** Runtime Controller requires
+ESPHome **2026.12.0 or newer**, including standalone installations. Upgrade
+the builder before updating the component. Published releases keep their
+original requirements.
 
 Development pending queues use the official ESPHome `StaticRingBuffer`, with
 sixteen entries for input events/update batches and sixteen for named actions.
 FIFO order, action deduplication and bounded draining are unchanged; work
 created by a drain waits for a later main-loop turn. CI tests this contract
-with the minimum release and the official
-ESPHome 2026.12.0b3 source at `ab3a972e4143dc1e7255253b0943829ee3fae25b`.
+with the official ESPHome 2026.12.0b3 source at `ab3a972e4143dc1e7255253b0943829ee3fae25b`.
 Board and media qualification run separately.
 
 Native observers use the official ESPHome media player, Voice Assistant,

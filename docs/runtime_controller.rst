@@ -13,7 +13,8 @@ or ``voip:in_call``. The controller keeps those facts, resolves each output
 policy by priority and invokes existing ESPHome automations. Light and display
 components own their effects and rendering.
 
-Use ESPHome **2026.10.0 or newer**. The following fragment assumes an existing
+Use ESPHome **2026.12.0 or newer**, including standalone installations.
+The following fragment assumes an existing
 media player named ``speaker_media_player``. Its simple observer configuration
 infers the presentation profile; no manual event-forwarding callbacks are needed.
 

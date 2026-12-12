@@ -2,9 +2,11 @@
 
 ## 2026.12.0-dev
 
-- Add the immutable coordinated Core 373 to host CI while retaining the
-  independent Core 10 compatibility check.
 Changes since stable **2026.11.0**.
+
+- **Breaking change.** Runtime Controller now requires ESPHome 2026.12.0
+  or newer, even when used outside Intercom. Upgrade the builder before
+  updating the component. Host CI uses ESPHome 2026.12.0b3.
 
 - Store resolved activity indices instead of name pointers in the sixteen
   queued input payloads. On the S3 and P4 toolchains, pending-event storage is
