@@ -1,6 +1,6 @@
 # Updating Runtime Controller
 
-The next release requires ESPHome **2026.12.0 or newer** for all installations.
+Runtime Controller 2026.12.1 requires ESPHome **2026.12.0 or newer** for all installations.
 Upgrade the builder first, including when you use Runtime Controller on its
 own. If you use Intercom packages, update them together with the component.
 Validate your YAML, then rebuild and upload the firmware. Published versions

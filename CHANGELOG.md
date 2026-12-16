@@ -1,12 +1,19 @@
 # Changelog
 
-## 2026.12.0-dev
+## 2026.12.1
+
+- In the full profile, define `wake_voice_start` to play feedback after a
+  wake word while keeping manual Assist starts quiet. This optional action
+  must also start Assist. Without it, both paths keep using `voice_start`.
+- **Breaking change.** Runtime Controller requires ESPHome 2026.12.0 or
+  newer, including standalone installations. Upgrade the builder first.
+
+## 2026.12.0
 
 Changes since stable **2026.11.0**.
 
-- **Breaking change.** Runtime Controller now requires ESPHome 2026.12.0
-  or newer, even when used outside Intercom. Upgrade the builder before
-  updating the component. Host CI uses ESPHome 2026.12.0b3.
+- Add the immutable coordinated Core 373 to host CI while retaining the
+  independent Core 10 compatibility check.
 
 - Store resolved activity indices instead of name pointers in the sixteen
   queued input payloads. On the S3 and P4 toolchains, pending-event storage is

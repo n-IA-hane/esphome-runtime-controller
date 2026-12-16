@@ -17,20 +17,19 @@ happening; priorities decide what the LED, display, ringtone and audio controls
 should do. The audio components still own playback and the VoIP component still
 owns calls.
 
-The [stable 2026.12.0 release](https://github.com/n-IA-hane/esphome-runtime-controller/releases/tag/v2026.12.0)
-uses the coordinated `main` sources and requires ESPHome 2026.10.0 or newer.
+**Stable release [2026.12.1](CHANGELOG.md#2026121)** uses the coordinated `main` sources.
 See the [changelog](CHANGELOG.md) and [migration guide](MIGRATION.md).
 
-**Breaking change on `dev`.** Runtime Controller requires
+**Breaking change.** Runtime Controller requires
 ESPHome **2026.12.0 or newer**, including standalone installations. Upgrade
 the builder before updating the component. Published releases keep their
 original requirements.
 
-Development pending queues use the official ESPHome `StaticRingBuffer`, with
+The pending queues use the official ESPHome `StaticRingBuffer`, with
 sixteen entries for input events/update batches and sixteen for named actions.
 FIFO order, action deduplication and bounded draining are unchanged; work
 created by a drain waits for a later main-loop turn. CI tests this contract
-with the official ESPHome 2026.12.0b3 source at `ab3a972e4143dc1e7255253b0943829ee3fae25b`.
+with the official ESPHome 2026.12.0 source at `96ac1ea5ace2297abaa705608b70e30861b324ae`.
 Board and media qualification run separately.
 
 Native observers use the official ESPHome media player, Voice Assistant,
@@ -85,9 +84,8 @@ Removing `music` leaves announcement playback available for voice replies and
 ringtones. The [Intercom package guide](https://github.com/n-IA-hane/esphome-intercom/blob/main/packages/README.md)
 contains the complete selection table.
 
-The feature-list layout is supplied by the coordinated Intercom 2026.11.0
-packages. Use the matching `main` sources; older device YAMLs can still use
-the previous composition. The
+The coordinated Intercom packages provide the feature list. Use matching
+`main` sources. Older device YAMLs may still use the previous composition. The
 [device migration checklist](https://github.com/n-IA-hane/esphome-intercom/blob/main/docs/BREAKING_CHANGES.md#development-firmware-new-device-packages)
 explains what to carry over from an existing installation.
 

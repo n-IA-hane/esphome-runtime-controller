@@ -19,8 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - esphome: "2026.12.0b3"
-            requirement: "esphome @ git+https://github.com/esphome/esphome.git@ab3a972e4143dc1e7255253b0943829ee3fae25b"
+          - esphome: "2026.12.0"
+            requirement: "esphome @ git+https://github.com/esphome/esphome.git@96ac1ea5ace2297abaa705608b70e30861b324ae"
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0

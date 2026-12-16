@@ -10,8 +10,8 @@ def test_host_matrix_uses_the_pinned_esphome_2026_12_source():
     job = workflow["jobs"]["contract"]
     matrix = job["strategy"]["matrix"]["include"]
     assert matrix == [{
-        "esphome": "2026.12.0b3",
-        "requirement": "esphome @ git+https://github.com/esphome/esphome.git@ab3a972e4143dc1e7255253b0943829ee3fae25b",
+        "esphome": "2026.12.0",
+        "requirement": "esphome @ git+https://github.com/esphome/esphome.git@96ac1ea5ace2297abaa705608b70e30861b324ae",
     }]
     install = next(step for step in job["steps"] if step.get("name") == "Install test dependencies")
     assert '"${{ matrix.requirement }}"' in install["run"]
