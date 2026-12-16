@@ -1,3 +1,8 @@
+# From https://github.com/n-IA-hane/esphome-runtime-controller
+# If my work has helped you, please consider a donation.
+# Your support helps me maintain this project and build new ones.
+# https://github.com/sponsors/n-IA-hane
+
 """Emit ESPHome bindings and immutable indexed rule tables from the validated graph."""
 
 from esphome import automation

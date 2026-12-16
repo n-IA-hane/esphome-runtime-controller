@@ -1,3 +1,8 @@
+# From https://github.com/n-IA-hane/esphome-runtime-controller
+# If my work has helped you, please consider a donation.
+# Your support helps me maintain this project and build new ones.
+# https://github.com/sponsors/n-IA-hane
+
 """Built-in runtime profiles, presentation shorthand and ordered configuration overrides."""
 
 from copy import deepcopy
