@@ -7,7 +7,7 @@ from esphome.const import CONF_NAME, CONF_THEN
 from esphome.core import Lambda
 
 from .const import (
-    CONF_ACTION, CONF_ACTIVATE, CONF_ACTIVITIES, CONF_ALL, CONF_ANY, CONF_API,
+    CONF_ACTION, CONF_ACTIONS, CONF_ACTIVATE, CONF_ACTIVITIES, CONF_ALL, CONF_ANY, CONF_API,
     CONF_CASES, CONF_DEACTIVATE, CONF_DERIVED_ACTIVITIES, CONF_EVENTS, CONF_FEATURES,
     CONF_GROUPS, CONF_MICROPHONE_MUTE, CONF_MICRO_WAKE_WORD, CONF_NONE,
     CONF_OBSERVE, CONF_OBSERVER_BINDINGS, CONF_ON_CHANGE, CONF_POLICIES, CONF_PRESENTATION,
@@ -213,6 +213,10 @@ def _selected_profile(config):
                     for case in event[CONF_CASES]
                     if (r := select_rule(case)) is not None
                 ]
+            # An optional wake-only start action leaves manual controls silent.
+            if (name == "wake_word" and selected.get(CONF_ACTION) == "voice_start"
+                    and "wake_voice_start" in config.get(CONF_ACTIONS, {})):
+                selected[CONF_ACTION] = "wake_voice_start"
             events[name] = selected
     playback = config.get(CONF_VOICE_PLAYBACK)
     if playback == "none" and "va_end" in events:

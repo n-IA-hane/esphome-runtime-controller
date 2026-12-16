@@ -217,3 +217,19 @@ def test_explicit_voice_stop_uses_existing_stop_acknowledgement():
             'va_response_drained', 'announcement'} <= set(event[module.const.CONF_DEACTIVATE])
     done = module.profiles.FULL_VOICE_VOIP_EVENTS['va_stop_complete']
     assert 'va_stopping' in done[module.const.CONF_DEACTIVATE]
+
+
+def test_wake_only_action_preserves_manual_start_and_barge_in():
+    module = _load_component_module()
+    def rules(actions):
+        return module.profiles._selected_profile(
+            {"features": ["voice_assistant"], "actions": actions}
+        )[3]
+
+    original = rules({})
+    with_cue = rules({"wake_voice_start": []})
+    assert with_cue["wake_word"]["action"] == "wake_voice_start"
+    assert with_cue["manual_voice_toggle"]["action"] == "voice_start"
+    assert with_cue["wake_word"]["cases"] == original["wake_word"]["cases"]
+    assert original == rules({})
+    assert original["wake_word"]["action"] == "voice_start"

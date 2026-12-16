@@ -144,6 +144,11 @@ unobservable detailed phase or past wake-word detection is not invented.
 | HA API connection | `observe.api: true`, diagnostic clients filtered and 250 ms reconnect grace |
 | Assist timers | `observe.timers: va`, reading the existing VA timer collection |
 
+In the full profile, define the optional `wake_voice_start` action to handle a
+fresh wake word separately from the manual button. It replaces `voice_start`
+for that event, so it must also start Assist. Without this action, both use
+`voice_start`. Interrupting an active response keeps its usual cancellation path.
+
 When you enable a native listener, remove YAML callbacks that only forward the
 same event. Keep your other automations. Observing a mute switch does not mute
 hardware by itself: the switch's hardware mute action must remain.
